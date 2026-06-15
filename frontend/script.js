@@ -131,10 +131,10 @@ function renderSelects() {
       candidates
         .map(c => `<option value="${c.leaderId}" data-community-id="${c.communityId}">${c.leaderName}｜${c.address}</option>`)
         .join('');
-    if (prevOrderLeader && candidates.some(c => String(c.leaderId) === String(prevOrderLeader))) {
-      orderLeaderSelect.value = prevOrderLeader;
-    } else if (candidates.length === 1 && candidates[0]) {
+    if (candidates.length === 1 && candidates[0]) {
       orderLeaderSelect.value = String(candidates[0].leaderId);
+    } else {
+      orderLeaderSelect.value = '';
     }
   }
 
