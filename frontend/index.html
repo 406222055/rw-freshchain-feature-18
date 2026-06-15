@@ -29,6 +29,14 @@
               <h2>分拣看板</h2>
               <span>待分拣与已分拣订单汇总</span>
             </div>
+            <div class="filter-row">
+              <label class="filter-item">
+                社区
+                <select id="pickingCommunityFilter">
+                  <option value="">全部社区</option>
+                </select>
+              </label>
+            </div>
             <div class="table-wrap">
               <table>
                 <thead>
@@ -37,6 +45,7 @@
                     <th>供应商</th>
                     <th>数量</th>
                     <th>订单数</th>
+                    <th id="pickingCommunityHeader" style="display:none">社区</th>
                   </tr>
                 </thead>
                 <tbody id="pickingRows"></tbody>
@@ -96,7 +105,12 @@
               <span>下单后自动扣减库存</span>
             </div>
             <form id="orderForm" class="form">
-              <label>团长<select name="leaderId" required></select></label>
+              <label>配送社区<select name="communityFilter" id="orderCommunitySelect" required>
+                <option value="">请先选择社区</option>
+              </select></label>
+              <label>团长<select name="leaderId" id="orderLeaderSelect" required disabled>
+                <option value="">请先选择社区</option>
+              </select></label>
               <label>客户姓名<input name="customerName" required placeholder="例：刘女士" /></label>
               <label>客户电话<input name="customerPhone" required placeholder="例：13600000000" /></label>
               <label>提货时间<input name="pickupTime" required placeholder="例：明日 18:00-20:00" /></label>
@@ -110,6 +124,14 @@
             <div class="panel-head">
               <h2>订单履约</h2>
               <span>推进分拣、配送和签收状态</span>
+            </div>
+            <div class="filter-row">
+              <label class="filter-item">
+                社区
+                <select id="orderCommunityFilter">
+                  <option value="">全部社区</option>
+                </select>
+              </label>
             </div>
             <div class="stack" id="orderList"></div>
           </section>
@@ -136,13 +158,16 @@
           <section class="panel">
             <div class="panel-head">
               <h2>新增团长</h2>
-              <span>维护社区自提点</span>
+              <span>支持配置多个服务社区</span>
             </div>
             <form id="leaderForm" class="form">
               <label>团长姓名<input name="name" required /></label>
-              <label>社区名称<input name="community" required /></label>
               <label>联系电话<input name="phone" required /></label>
-              <label>自提地址<input name="address" required /></label>
+              <fieldset class="community-fieldset">
+                <legend>服务社区</legend>
+                <div id="leaderCommunities" class="community-list"></div>
+                <button type="button" class="secondary small" id="addCommunity">添加社区</button>
+              </fieldset>
               <button type="submit">保存团长</button>
             </form>
           </section>
@@ -164,6 +189,23 @@
         </div>
       </section>
     </main>
+
+    <div class="modal" id="leaderConfirmModal" aria-hidden="true">
+      <div class="modal-mask" data-close-modal></div>
+      <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="leaderConfirmTitle">
+        <div class="modal-head">
+          <h3 id="leaderConfirmTitle">请确认团长</h3>
+          <button class="icon-btn" data-close-modal aria-label="关闭">×</button>
+        </div>
+        <div class="modal-body">
+          <p id="leaderConfirmDesc"></p>
+          <div class="leader-candidates" id="leaderCandidates"></div>
+        </div>
+        <div class="modal-foot">
+          <button class="secondary" data-close-modal>取消</button>
+        </div>
+      </div>
+    </div>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="./script.js"></script>

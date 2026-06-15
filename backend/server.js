@@ -58,8 +58,78 @@ function nextId(items) {
   return items.length ? Math.max(...items.map(item => Number(item.id))) + 1 : 1;
 }
 
+function normalizeLeaderCommunities(leader) {
+  if (!leader.communities || !Array.isArray(leader.communities) || leader.communities.length === 0) {
+    if (leader.community || leader.address) {
+      leader.communities = [{
+        id: 1,
+        name: leader.community || '默认社区',
+        address: leader.address || ''
+      }];
+    } else {
+      leader.communities = [];
+    }
+  } else {
+    leader.communities = leader.communities.map((c, idx) => ({
+      id: Number(c.id) || idx + 1,
+      name: String(c.name || c.communityName || leader.community || '默认社区').trim(),
+      address: String(c.address || '').trim()
+    }));
+  }
+  delete leader.community;
+  delete leader.address;
+  return leader;
+}
+
+function getLeaderCommunity(leader, communityId) {
+  if (!leader.communities) return null;
+  return leader.communities.find(c => Number(c.id) === Number(communityId)) || null;
+}
+
+function getCommunityByLeaderAndId(leaders, leaderId, communityId) {
+  const leader = leaders.find(l => l.id === Number(leaderId));
+  if (!leader) return null;
+  return getLeaderCommunity(leader, communityId);
+}
+
+function getAllCommunities(leaders) {
+  const result = [];
+  leaders.forEach(leader => {
+    (leader.communities || []).forEach(community => {
+      result.push({
+        leaderId: leader.id,
+        leaderName: leader.name,
+        communityId: community.id,
+        communityName: community.name,
+        address: community.address
+      });
+    });
+  });
+  return result;
+}
+
+function findLeadersByCommunityName(leaders, communityName) {
+  const result = [];
+  leaders.forEach(leader => {
+    (leader.communities || []).forEach(community => {
+      if (community.name === communityName) {
+        result.push({
+          leaderId: leader.id,
+          leaderName: leader.name,
+          leaderPhone: leader.phone,
+          communityId: community.id,
+          communityName: community.name,
+          address: community.address
+        });
+      }
+    });
+  });
+  return result;
+}
+
 function enrichOrder(order, data) {
   const leader = data.leaders.find(item => item.id === order.leaderId);
+  const community = leader ? getLeaderCommunity(leader, order.communityId) : null;
   const items = order.items.map(item => {
     const product = data.products.find(productItem => productItem.id === item.productId);
     return {
@@ -72,8 +142,9 @@ function enrichOrder(order, data) {
   return {
     ...order,
     leaderName: leader ? leader.name : '未知团长',
-    community: leader ? leader.community : '',
-    address: leader ? leader.address : '',
+    communityId: community ? community.id : (order.communityId || null),
+    communityName: community ? community.name : '',
+    address: community ? community.address : '',
     items
   };
 }
@@ -95,18 +166,32 @@ function buildSummary(data) {
   };
 }
 
-function buildPickingList(data) {
+function buildPickingList(data, filter) {
   const rows = new Map();
+  const communityFilter = filter && filter.communityName;
 
   data.orders
-    .filter(order => ['待分拣', '已分拣'].includes(order.status))
+    .filter(order => {
+      if (!['待分拣', '已分拣'].includes(order.status)) return false;
+      if (communityFilter) {
+        const leader = data.leaders.find(l => l.id === order.leaderId);
+        const community = leader ? getLeaderCommunity(leader, order.communityId) : null;
+        if (!community || community.name !== communityFilter) return false;
+      }
+      return true;
+    })
     .forEach(order => {
+      const leader = data.leaders.find(l => l.id === order.leaderId);
+      const community = leader ? getLeaderCommunity(leader, order.communityId) : null;
       order.items.forEach(item => {
         const product = data.products.find(productItem => productItem.id === item.productId);
         if (!product) {
           return;
         }
-        const current = rows.get(product.id) || {
+        const key = communityFilter
+          ? `${product.id}_${community ? community.name : ''}`
+          : String(product.id);
+        const current = rows.get(key) || {
           productId: product.id,
           productName: product.name,
           category: product.category,
@@ -119,7 +204,10 @@ function buildPickingList(data) {
         current.quantity += Number(item.quantity);
         current.orderCount += 1;
         current.supplierName = supplier ? supplier.name : '';
-        rows.set(product.id, current);
+        if (communityFilter) {
+          current.communityName = community ? community.name : '';
+        }
+        rows.set(key, current);
       });
     });
 
@@ -184,24 +272,53 @@ function createProduct(data, payload) {
 }
 
 function createLeader(data, payload) {
-  const missing = validateRequired(payload, ['name', 'community', 'phone', 'address']);
+  const missing = validateRequired(payload, ['name', 'phone']);
   if (missing.length) {
     throw new Error(`缺少字段：${missing.join(', ')}`);
+  }
+
+  let communities = payload.communities;
+  if (!Array.isArray(communities) || communities.length === 0) {
+    if (payload.community || payload.address) {
+      communities = [{
+        name: String(payload.community || '').trim(),
+        address: String(payload.address || '').trim()
+      }];
+    } else {
+      throw new Error('至少需要配置一个服务社区');
+    }
+  }
+
+  const validCommunities = [];
+  communities.forEach((c, idx) => {
+    const name = String(c.name || '').trim();
+    const address = String(c.address || '').trim();
+    if (!name) {
+      throw new Error(`第 ${idx + 1} 个社区名称不能为空`);
+    }
+    validCommunities.push({
+      id: idx + 1,
+      name,
+      address
+    });
+  });
+
+  if (validCommunities.length === 0) {
+    throw new Error('至少需要配置一个服务社区');
   }
 
   const leader = {
     id: nextId(data.leaders),
     name: String(payload.name).trim(),
-    community: String(payload.community).trim(),
     phone: String(payload.phone).trim(),
-    address: String(payload.address).trim()
+    communities: validCommunities
   };
   data.leaders.push(leader);
   return leader;
 }
 
 function createOrder(data, payload) {
-  const missing = validateRequired(payload, ['leaderId', 'customerName', 'customerPhone', 'pickupTime']);
+  const missing = validateRequired(payload, ['leaderId', 'communityId', 'customerName', 'customerPhone', 'pickupTime']);
   if (missing.length) {
     throw new Error(`缺少字段：${missing.join(', ')}`);
   }
@@ -210,8 +327,24 @@ function createOrder(data, payload) {
   }
 
   const leaderId = Number(payload.leaderId);
-  if (!data.leaders.some(leader => leader.id === leaderId)) {
+  const communityId = Number(payload.communityId);
+  const leader = data.leaders.find(l => l.id === leaderId);
+  if (!leader) {
     throw new Error('团长不存在');
+  }
+
+  const community = getLeaderCommunity(leader, communityId);
+  if (!community) {
+    throw new Error('所选团长不服务该社区');
+  }
+
+  const sameCommunityLeaders = findLeadersByCommunityName(data.leaders, community.name);
+  if (sameCommunityLeaders.length > 1 && !payload.confirmLeader) {
+    throw new Error(JSON.stringify({
+      type: 'MULTI_LEADER_CONFIRM',
+      communityName: community.name,
+      candidates: sameCommunityLeaders
+    }));
   }
 
   const orderItems = payload.items.map(item => {
@@ -240,6 +373,7 @@ function createOrder(data, payload) {
 
   const items = orderItems.map(item => ({
     productId: item.product.id,
+    communityId,
     quantity: item.quantity,
     unitPrice: item.unitPrice,
     subtotal: Number((item.quantity * item.unitPrice).toFixed(2))
@@ -250,6 +384,7 @@ function createOrder(data, payload) {
     id,
     orderNo: `FC${new Date().toISOString().slice(0, 10).replace(/-/g, '')}${String(id).padStart(4, '0')}`,
     leaderId,
+    communityId,
     customerName: String(payload.customerName).trim(),
     customerPhone: String(payload.customerPhone).trim(),
     pickupTime: String(payload.pickupTime).trim(),
@@ -300,15 +435,31 @@ function sendStatic(req, res, pathname) {
   });
 }
 
-async function handleApi(req, res, pathname) {
+async function handleApi(req, res, pathname, url) {
   try {
     const data = readData();
+
+    data.leaders = data.leaders.map(normalizeLeaderCommunities);
+    data.orders = data.orders.map(order => {
+      if (order.communityId === undefined || order.communityId === null) {
+        const leader = data.leaders.find(l => l.id === order.leaderId);
+        if (leader && leader.communities && leader.communities.length) {
+          order.communityId = leader.communities[0].id;
+          order.items = order.items.map(item => ({
+            ...item,
+            communityId: item.communityId || leader.communities[0].id
+          }));
+        }
+      }
+      return order;
+    });
 
     if (req.method === 'GET' && pathname === '/api/bootstrap') {
       sendJson(res, 200, {
         suppliers: data.suppliers,
         products: data.products,
         leaders: data.leaders,
+        allCommunities: getAllCommunities(data.leaders),
         orders: data.orders.map(order => enrichOrder(order, data)),
         summary: buildSummary(data),
         pickingList: buildPickingList(data)
@@ -318,6 +469,30 @@ async function handleApi(req, res, pathname) {
 
     if (req.method === 'GET' && pathname === '/api/summary') {
       sendJson(res, 200, buildSummary(data));
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/communities') {
+      sendJson(res, 200, getAllCommunities(data.leaders));
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/orders') {
+      const communityName = url.searchParams.get('communityName');
+      let orders = data.orders;
+      if (communityName) {
+        orders = orders.filter(order => {
+          const enriched = enrichOrder(order, data);
+          return enriched.communityName === communityName;
+        });
+      }
+      sendJson(res, 200, orders.map(order => enrichOrder(order, data)));
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/picking') {
+      const communityName = url.searchParams.get('communityName');
+      sendJson(res, 200, buildPickingList(data, { communityName }));
       return;
     }
 
@@ -347,9 +522,21 @@ async function handleApi(req, res, pathname) {
 
     if (req.method === 'POST' && pathname === '/api/orders') {
       const payload = await parseBody(req);
-      const order = createOrder(data, payload);
-      writeData(data);
-      sendJson(res, 201, order);
+      try {
+        const order = createOrder(data, payload);
+        writeData(data);
+        sendJson(res, 201, order);
+      } catch (err) {
+        let msg = err.message;
+        try {
+          const parsed = JSON.parse(err.message);
+          if (parsed.type === 'MULTI_LEADER_CONFIRM') {
+            sendJson(res, 409, parsed);
+            return;
+          }
+        } catch (_) {}
+        throw err;
+      }
       return;
     }
 
@@ -370,7 +557,7 @@ async function handleApi(req, res, pathname) {
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   if (url.pathname.startsWith('/api/')) {
-    handleApi(req, res, url.pathname);
+    handleApi(req, res, url.pathname, url);
     return;
   }
   sendStatic(req, res, url.pathname);

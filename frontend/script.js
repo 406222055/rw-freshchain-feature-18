@@ -2,9 +2,13 @@ const state = {
   suppliers: [],
   products: [],
   leaders: [],
+  allCommunities: [],
   orders: [],
   summary: {},
-  pickingList: []
+  pickingList: [],
+  orderCommunityFilter: '',
+  pickingCommunityFilter: '',
+  pendingOrderPayload: null
 };
 
 const statusTone = {
@@ -40,7 +44,10 @@ async function request(path, options = {}) {
   });
   const payload = await response.json();
   if (!response.ok) {
-    throw new Error(payload.error || '请求失败');
+    const err = new Error(payload.error || '请求失败');
+    err.payload = payload;
+    err.status = response.status;
+    throw err;
   }
   return payload;
 }
@@ -49,9 +56,34 @@ function formPayload(form) {
   return Object.fromEntries(new FormData(form).entries());
 }
 
+function getUniqueCommunities() {
+  const map = new Map();
+  state.allCommunities.forEach(c => {
+    const key = c.communityName;
+    if (!map.has(key)) {
+      map.set(key, c.communityName);
+    }
+  });
+  return Array.from(map.values());
+}
+
+function getCommunityFilterOptions(selectedValue = '') {
+  const names = getUniqueCommunities();
+  const allOpt = `<option value=""${selectedValue === '' ? ' selected' : ''}>全部社区</option>`;
+  const opts = names
+    .map(name => {
+      const key = name;
+      return `<option value="${encodeURIComponent(key)}"${selectedValue === key ? ' selected' : ''}>${name}</option>`;
+    })
+    .join('');
+  return allOpt + opts;
+}
+
 async function loadData() {
   const payload = await request('/api/bootstrap');
   Object.assign(state, payload);
+  state.orderCommunityFilter = '';
+  state.pickingCommunityFilter = '';
   render();
 }
 
@@ -70,12 +102,42 @@ function renderSelects() {
   const supplierOptions = state.suppliers
     .map(item => `<option value="${item.id}">${item.name}</option>`)
     .join('');
-  const leaderOptions = state.leaders
-    .map(item => `<option value="${item.id}">${item.name}｜${item.community}</option>`)
-    .join('');
-
   $('[name="supplierId"]', $('#productForm')).innerHTML = supplierOptions;
-  $('[name="leaderId"]', $('#orderForm')).innerHTML = leaderOptions;
+
+  const orderCommunitySelect = $('#orderCommunitySelect');
+  const prevOrderCommunity = orderCommunitySelect ? orderCommunitySelect.value : '';
+  const communityNames = getUniqueCommunities();
+  const orderCommunityOpts =
+    '<option value="">请选择社区</option>' +
+    communityNames
+      .map(name => `<option value="${encodeURIComponent(name)}">${name}</option>`)
+      .join('');
+  orderCommunitySelect.innerHTML = orderCommunityOpts;
+  if (prevOrderCommunity && communityNames.includes(decodeURIComponent(prevOrderCommunity))) {
+    orderCommunitySelect.value = prevOrderCommunity;
+  }
+
+  const orderLeaderSelect = $('#orderLeaderSelect');
+  const prevOrderLeader = orderLeaderSelect ? orderLeaderSelect.value : '';
+  const selectedCommunity = decodeURIComponent(orderCommunitySelect.value || '');
+  if (!selectedCommunity) {
+    orderLeaderSelect.disabled = true;
+    orderLeaderSelect.innerHTML = '<option value="">请先选择社区</option>';
+  } else {
+    const candidates = state.allCommunities.filter(c => c.communityName === selectedCommunity);
+    orderLeaderSelect.disabled = candidates.length === 0;
+    orderLeaderSelect.innerHTML =
+      (candidates.length > 1 ? '<option value="">请选择团长</option>' : '') +
+      candidates
+        .map(c => `<option value="${c.leaderId}" data-community-id="${c.communityId}">${c.leaderName}｜${c.address}</option>`)
+        .join('');
+    if (prevOrderLeader && candidates.some(c => String(c.leaderId) === String(prevOrderLeader))) {
+      orderLeaderSelect.value = prevOrderLeader;
+    } else if (candidates.length === 1 && candidates[0]) {
+      orderLeaderSelect.value = String(candidates[0].leaderId);
+    }
+  }
+
   $all('.order-product').forEach(select => {
     const currentValue = select.value;
     select.innerHTML = productOptions();
@@ -83,6 +145,9 @@ function renderSelects() {
       select.value = currentValue;
     }
   });
+
+  $('#orderCommunityFilter').innerHTML = getCommunityFilterOptions(state.orderCommunityFilter);
+  $('#pickingCommunityFilter').innerHTML = getCommunityFilterOptions(state.pickingCommunityFilter);
 }
 
 function renderMetrics() {
@@ -98,9 +163,25 @@ function renderMetrics() {
     .join('');
 }
 
+async function refreshPickingList() {
+  const params = new URLSearchParams();
+  if (state.pickingCommunityFilter) {
+    params.set('communityName', state.pickingCommunityFilter);
+  }
+  const url = '/api/picking' + (params.toString() ? `?${params.toString()}` : '');
+  try {
+    state.pickingList = await request(url);
+  } catch (_) {
+    state.pickingList = [];
+  }
+}
+
 function renderPicking() {
-  $('#pickingRows').innerHTML = state.pickingList.length
-    ? state.pickingList
+  const showCommunity = !!state.pickingCommunityFilter;
+  $('#pickingCommunityHeader').style.display = showCommunity ? '' : 'none';
+  const rows = state.pickingList;
+  $('#pickingRows').innerHTML = rows.length
+    ? rows
         .map(
           item => `
             <tr>
@@ -108,11 +189,12 @@ function renderPicking() {
               <td>${item.supplierName}</td>
               <td>${item.quantity} ${item.unit}</td>
               <td>${item.orderCount}</td>
+              ${showCommunity ? `<td>${item.communityName || ''}</td>` : ''}
             </tr>
           `
         )
         .join('')
-    : '<tr><td colspan="4">暂无待分拣商品</td></tr>';
+    : `<tr><td colspan="${showCommunity ? 5 : 4}">暂无待分拣商品</td></tr>`;
 }
 
 function renderStockAlerts() {
@@ -149,9 +231,15 @@ function renderProducts() {
     .join('');
 }
 
+function getFilteredOrders() {
+  if (!state.orderCommunityFilter) return state.orders;
+  return state.orders.filter(order => order.communityName === state.orderCommunityFilter);
+}
+
 function renderOrders() {
-  $('#orderList').innerHTML = state.orders.length
-    ? state.orders
+  const orders = getFilteredOrders();
+  $('#orderList').innerHTML = orders.length
+    ? orders
         .map(
           order => `
             <article class="order-card">
@@ -159,7 +247,7 @@ function renderOrders() {
                 <div>
                   <h3>${order.orderNo}</h3>
                   <p>${order.customerName}｜${order.customerPhone}</p>
-                  <p>${order.leaderName} · ${order.community}｜${order.pickupTime}</p>
+                  <p>${order.leaderName} · ${order.communityName}｜${order.pickupTime}</p>
                 </div>
                 <div class="order-total">${money(order.totalAmount)}</div>
               </div>
@@ -170,6 +258,7 @@ function renderOrders() {
               </div>
               <div class="meta">
                 <span class="pill ${statusTone[order.status] || ''}">${order.status}</span>
+                <span class="pill">${order.communityName}</span>
                 <span class="pill">${order.address}</span>
               </div>
               <button data-advance="${order.id}" ${order.status === '已签收' ? 'disabled' : ''}>推进状态</button>
@@ -194,14 +283,43 @@ function renderPartners() {
 
   $('#leaderList').innerHTML = state.leaders
     .map(
-      leader => `
-        <article class="list-item">
-          <h3>${leader.name} · ${leader.community}</h3>
-          <p>${leader.phone}｜${leader.address}</p>
-        </article>
-      `
+      leader => {
+        const communities = (leader.communities || [])
+          .map(c => `${c.name}（${c.address}）`)
+          .join('、');
+        return `
+          <article class="list-item">
+            <h3>${leader.name}</h3>
+            <p>${leader.phone}｜服务社区：${communities || '无'}</p>
+          </article>
+        `;
+      }
     )
     .join('');
+}
+
+function addCommunityRow() {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'community-row';
+  wrapper.innerHTML = `
+    <label>社区名称<input class="community-name" required placeholder="例：锦绣花园" /></label>
+    <label>自提地址<input class="community-address" required placeholder="例：北门自提点" /></label>
+    <button type="button" class="icon-btn" title="删除">×</button>
+  `;
+  $('.icon-btn', wrapper).addEventListener('click', () => {
+    wrapper.remove();
+    if (!$all('.community-row').length) {
+      addCommunityRow();
+    }
+  });
+  $('#leaderCommunities').appendChild(wrapper);
+}
+
+function collectLeaderCommunities() {
+  return $all('.community-row').map(row => ({
+    name: $('.community-name', row).value.trim(),
+    address: $('.community-address', row).value.trim()
+  }));
 }
 
 function addOrderItem() {
@@ -228,6 +346,50 @@ function collectOrderItems() {
   }));
 }
 
+function openLeaderConfirmModal(payload, candidates, communityName) {
+  state.pendingOrderPayload = payload;
+  $('#leaderConfirmDesc').textContent = `「${communityName}」有 ${candidates.length} 位团长服务，请选择您要下单的团长：`;
+  $('#leaderCandidates').innerHTML = candidates
+    .map(
+      c => `
+        <button type="button" class="candidate-btn" data-leader-id="${c.leaderId}" data-community-id="${c.communityId}">
+          <strong>${c.leaderName}</strong>
+          <span>${c.address}</span>
+          <span>${c.leaderPhone}</span>
+        </button>
+      `
+    )
+    .join('');
+  $('#leaderConfirmModal').classList.add('is-open');
+  $('#leaderConfirmModal').setAttribute('aria-hidden', 'false');
+}
+
+function closeLeaderConfirmModal() {
+  state.pendingOrderPayload = null;
+  $('#leaderConfirmModal').classList.remove('is-open');
+  $('#leaderConfirmModal').setAttribute('aria-hidden', 'true');
+}
+
+async function submitOrderWithConfirm(payload) {
+  try {
+    await request('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    $('#orderForm').reset();
+    $('#orderItems').innerHTML = '';
+    addOrderItem();
+    await loadData();
+    toast('订单已提交');
+  } catch (error) {
+    if (error.status === 409 && error.payload && error.payload.type === 'MULTI_LEADER_CONFIRM') {
+      openLeaderConfirmModal(payload, error.payload.candidates, error.payload.communityName);
+      return;
+    }
+    toast(error.message);
+  }
+}
+
 function render() {
   renderSelects();
   renderMetrics();
@@ -246,6 +408,67 @@ function bindTabs() {
       button.classList.add('is-active');
       $(`#${button.dataset.view}`).classList.add('is-active');
     });
+  });
+}
+
+function bindCommunityForms() {
+  $('#addCommunity').addEventListener('click', addCommunityRow);
+  if (!$all('.community-row').length) {
+    addCommunityRow();
+  }
+}
+
+function bindOrderCommunityChange() {
+  $('#orderCommunitySelect').addEventListener('change', () => {
+    renderSelects();
+  });
+}
+
+function bindFilters() {
+  $('#orderCommunityFilter').addEventListener('change', async e => {
+    const raw = e.target.value;
+    state.orderCommunityFilter = raw ? decodeURIComponent(raw) : '';
+    renderOrders();
+  });
+
+  $('#pickingCommunityFilter').addEventListener('change', async e => {
+    const raw = e.target.value;
+    state.pickingCommunityFilter = raw ? decodeURIComponent(raw) : '';
+    await refreshPickingList();
+    renderPicking();
+  });
+}
+
+function bindModal() {
+  $all('[data-close-modal]').forEach(el => {
+    el.addEventListener('click', closeLeaderConfirmModal);
+  });
+
+  $('#leaderCandidates').addEventListener('click', async e => {
+    const btn = e.target.closest('.candidate-btn');
+    if (!btn || !state.pendingOrderPayload) return;
+    const leaderId = Number(btn.dataset.leaderId);
+    const communityId = Number(btn.dataset.communityId);
+    const payload = {
+      ...state.pendingOrderPayload,
+      leaderId,
+      communityId,
+      confirmLeader: true
+    };
+    closeLeaderConfirmModal();
+    try {
+      await request('/api/orders', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      $('#orderForm').reset();
+      $('#orderItems').innerHTML = '';
+      addOrderItem();
+      await loadData();
+      toast('订单已提交');
+    } catch (error) {
+      toast(error.message);
+    }
   });
 }
 
@@ -268,11 +491,20 @@ function bindForms() {
   $('#leaderForm').addEventListener('submit', async event => {
     event.preventDefault();
     try {
+      const base = formPayload(event.currentTarget);
+      const communities = collectLeaderCommunities();
+      const payload = {
+        name: base.name,
+        phone: base.phone,
+        communities
+      };
       await request('/api/leaders', {
         method: 'POST',
-        body: JSON.stringify(formPayload(event.currentTarget))
+        body: JSON.stringify(payload)
       });
       event.currentTarget.reset();
+      $('#leaderCommunities').innerHTML = '';
+      addCommunityRow();
       await loadData();
       toast('团长已保存');
     } catch (error) {
@@ -298,19 +530,23 @@ function bindForms() {
   $('#orderForm').addEventListener('submit', async event => {
     event.preventDefault();
     try {
+      const base = formPayload(event.currentTarget);
+      const leaderSelect = $('#orderLeaderSelect');
+      const selectedOption = leaderSelect.options[leaderSelect.selectedIndex];
+      const communityId = selectedOption ? Number(selectedOption.dataset.communityId || 0) : 0;
       const payload = {
-        ...formPayload(event.currentTarget),
+        leaderId: Number(base.leaderId),
+        communityId,
+        customerName: base.customerName,
+        customerPhone: base.customerPhone,
+        pickupTime: base.pickupTime,
         items: collectOrderItems()
       };
-      await request('/api/orders', {
-        method: 'POST',
-        body: JSON.stringify(payload)
-      });
-      event.currentTarget.reset();
-      $('#orderItems').innerHTML = '';
-      addOrderItem();
-      await loadData();
-      toast('订单已提交');
+      if (!payload.communityId) {
+        toast('请选择社区和团长');
+        return;
+      }
+      await submitOrderWithConfirm(payload);
     } catch (error) {
       toast(error.message);
     }
@@ -335,6 +571,10 @@ function bindForms() {
 
 async function init() {
   bindTabs();
+  bindCommunityForms();
+  bindOrderCommunityChange();
+  bindFilters();
+  bindModal();
   bindForms();
   addOrderItem();
   await loadData();

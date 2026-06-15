@@ -34,7 +34,7 @@
       "unit": "份",
       "purchasePrice": 6.8,
       "salePrice": 9.9,
-      "stock": 118,
+      "stock": 119,
       "minStock": 30,
       "status": "active"
     },
@@ -46,7 +46,7 @@
       "unit": "份",
       "purchasePrice": 4.2,
       "salePrice": 6.9,
-      "stock": 79,
+      "stock": 80,
       "minStock": 25,
       "status": "active"
     },
@@ -58,7 +58,7 @@
       "unit": "份",
       "purchasePrice": 18,
       "salePrice": 25.9,
-      "stock": 44,
+      "stock": 45,
       "minStock": 20,
       "status": "active"
     },
@@ -70,7 +70,7 @@
       "unit": "箱",
       "purchasePrice": 28,
       "salePrice": 39.9,
-      "stock": 17,
+      "stock": 18,
       "minStock": 20,
       "status": "active"
     }
@@ -79,23 +79,65 @@
     {
       "id": 1,
       "name": "李芳",
-      "community": "锦绣花园",
       "phone": "13900020001",
-      "address": "锦绣花园北门自提点"
+      "communities": [
+        {
+          "id": 1,
+          "name": "锦绣花园",
+          "address": "锦绣花园北门自提点"
+        },
+        {
+          "id": 2,
+          "name": "翠湖天地",
+          "address": "翠湖天地 2 号门物业旁"
+        }
+      ]
     },
     {
       "id": 2,
       "name": "王敏",
-      "community": "星河湾",
       "phone": "13900020002",
-      "address": "星河湾 3 栋架空层"
+      "communities": [
+        {
+          "id": 1,
+          "name": "星河湾",
+          "address": "星河湾 3 栋架空层"
+        },
+        {
+          "id": 2,
+          "name": "锦绣花园",
+          "address": "锦绣花园南门快递柜旁"
+        }
+      ]
     }
   ],
   "orders": [
     {
+      "id": 3,
+      "orderNo": "FC202606150003",
+      "leaderId": 1,
+      "communityId": 1,
+      "customerName": "测试用户C",
+      "customerPhone": "13800000003",
+      "pickupTime": "明日 18:00-20:00",
+      "status": "待分拣",
+      "totalAmount": 9.9,
+      "createdAt": "2026-06-15T04:09:17.979Z",
+      "items": [
+        {
+          "productId": 1,
+          "communityId": 1,
+          "quantity": 1,
+          "unitPrice": 9.9,
+          "subtotal": 9.9
+        }
+      ]
+    },
+    {
       "id": 1,
       "orderNo": "FC202606150001",
       "leaderId": 1,
+      "communityId": 1,
       "customerName": "陈女士",
       "customerPhone": "13700030001",
       "pickupTime": "明日 18:00-20:00",
@@ -105,12 +147,14 @@
       "items": [
         {
           "productId": 1,
+          "communityId": 1,
           "quantity": 2,
           "unitPrice": 9.9,
           "subtotal": 19.8
         },
         {
           "productId": 3,
+          "communityId": 1,
           "quantity": 1,
           "unitPrice": 25.9,
           "subtotal": 25.9
@@ -121,6 +165,7 @@
       "id": 2,
       "orderNo": "FC202606150002",
       "leaderId": 2,
+      "communityId": 1,
       "customerName": "赵先生",
       "customerPhone": "13700030002",
       "pickupTime": "明日 17:00-19:00",
@@ -130,12 +175,14 @@
       "items": [
         {
           "productId": 2,
+          "communityId": 1,
           "quantity": 1,
           "unitPrice": 6.9,
           "subtotal": 6.9
         },
         {
           "productId": 4,
+          "communityId": 1,
           "quantity": 1,
           "unitPrice": 39.9,
           "subtotal": 39.9
