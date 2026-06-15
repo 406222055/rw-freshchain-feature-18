@@ -1,0 +1,146 @@
+{
+  "suppliers": [
+    {
+      "id": 1,
+      "name": "青禾蔬菜合作社",
+      "contactName": "周青",
+      "phone": "13800010001",
+      "category": "蔬菜",
+      "settlementCycle": "周结"
+    },
+    {
+      "id": 2,
+      "name": "海湾冷链配送",
+      "contactName": "林晓",
+      "phone": "13800010002",
+      "category": "肉禽水产",
+      "settlementCycle": "半月结"
+    },
+    {
+      "id": 3,
+      "name": "晨光乳品仓",
+      "contactName": "许晨",
+      "phone": "13800010003",
+      "category": "乳品烘焙",
+      "settlementCycle": "月结"
+    }
+  ],
+  "products": [
+    {
+      "id": 1,
+      "supplierId": 1,
+      "name": "本地番茄 2斤装",
+      "category": "蔬菜",
+      "unit": "份",
+      "purchasePrice": 6.8,
+      "salePrice": 9.9,
+      "stock": 118,
+      "minStock": 30,
+      "status": "active"
+    },
+    {
+      "id": 2,
+      "supplierId": 1,
+      "name": "有机生菜 500g",
+      "category": "蔬菜",
+      "unit": "份",
+      "purchasePrice": 4.2,
+      "salePrice": 6.9,
+      "stock": 79,
+      "minStock": 25,
+      "status": "active"
+    },
+    {
+      "id": 3,
+      "supplierId": 2,
+      "name": "冷鲜鸡腿 1kg",
+      "category": "肉禽水产",
+      "unit": "份",
+      "purchasePrice": 18,
+      "salePrice": 25.9,
+      "stock": 44,
+      "minStock": 20,
+      "status": "active"
+    },
+    {
+      "id": 4,
+      "supplierId": 3,
+      "name": "原味酸奶 12杯",
+      "category": "乳品烘焙",
+      "unit": "箱",
+      "purchasePrice": 28,
+      "salePrice": 39.9,
+      "stock": 17,
+      "minStock": 20,
+      "status": "active"
+    }
+  ],
+  "leaders": [
+    {
+      "id": 1,
+      "name": "李芳",
+      "community": "锦绣花园",
+      "phone": "13900020001",
+      "address": "锦绣花园北门自提点"
+    },
+    {
+      "id": 2,
+      "name": "王敏",
+      "community": "星河湾",
+      "phone": "13900020002",
+      "address": "星河湾 3 栋架空层"
+    }
+  ],
+  "orders": [
+    {
+      "id": 1,
+      "orderNo": "FC202606150001",
+      "leaderId": 1,
+      "customerName": "陈女士",
+      "customerPhone": "13700030001",
+      "pickupTime": "明日 18:00-20:00",
+      "status": "待分拣",
+      "totalAmount": 45.7,
+      "createdAt": "2026-06-15T09:00:00.000Z",
+      "items": [
+        {
+          "productId": 1,
+          "quantity": 2,
+          "unitPrice": 9.9,
+          "subtotal": 19.8
+        },
+        {
+          "productId": 3,
+          "quantity": 1,
+          "unitPrice": 25.9,
+          "subtotal": 25.9
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "orderNo": "FC202606150002",
+      "leaderId": 2,
+      "customerName": "赵先生",
+      "customerPhone": "13700030002",
+      "pickupTime": "明日 17:00-19:00",
+      "status": "配送中",
+      "totalAmount": 46.8,
+      "createdAt": "2026-06-15T10:20:00.000Z",
+      "items": [
+        {
+          "productId": 2,
+          "quantity": 1,
+          "unitPrice": 6.9,
+          "subtotal": 6.9
+        },
+        {
+          "productId": 4,
+          "quantity": 1,
+          "unitPrice": 39.9,
+          "subtotal": 39.9
+        }
+      ]
+    }
+  ]
+}

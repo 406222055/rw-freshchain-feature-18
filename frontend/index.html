@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>社区团购供应链系统</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">rw-freshchain</p>
+        <h1>社区团购供应链系统</h1>
+      </div>
+      <nav class="tabs" aria-label="模块导航">
+        <button class="tab is-active" data-view="dashboard">总览</button>
+        <button class="tab" data-view="products">商品</button>
+        <button class="tab" data-view="orders">订单</button>
+        <button class="tab" data-view="partners">档案</button>
+      </nav>
+    </header>
+
+    <main>
+      <section id="dashboard" class="view is-active">
+        <div class="metrics" id="metrics"></div>
+        <div class="layout two">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>分拣看板</h2>
+              <span>待分拣与已分拣订单汇总</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>商品</th>
+                    <th>供应商</th>
+                    <th>数量</th>
+                    <th>订单数</th>
+                  </tr>
+                </thead>
+                <tbody id="pickingRows"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>库存预警</h2>
+              <span>低于或等于安全库存</span>
+            </div>
+            <div class="stack" id="stockAlerts"></div>
+          </section>
+        </div>
+      </section>
+
+      <section id="products" class="view">
+        <div class="layout form-grid">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>商品上架</h2>
+              <span>选择供应商后录入采购和团购价格</span>
+            </div>
+            <form id="productForm" class="form">
+              <label>供应商<select name="supplierId" required></select></label>
+              <label>商品名称<input name="name" required placeholder="例：脆甜苹果 5斤装" /></label>
+              <label>品类<input name="category" required placeholder="例：水果" /></label>
+              <label>单位<input name="unit" required placeholder="例：份" /></label>
+              <div class="inline">
+                <label>采购价<input name="purchasePrice" required type="number" min="0" step="0.01" /></label>
+                <label>团购价<input name="salePrice" required type="number" min="0" step="0.01" /></label>
+              </div>
+              <div class="inline">
+                <label>库存<input name="stock" required type="number" min="0" step="1" /></label>
+                <label>安全库存<input name="minStock" required type="number" min="0" step="1" /></label>
+              </div>
+              <button type="submit">保存商品</button>
+            </form>
+          </section>
+
+          <section class="panel wide">
+            <div class="panel-head">
+              <h2>商品列表</h2>
+              <span>当前可售商品与库存</span>
+            </div>
+            <div class="cards" id="productCards"></div>
+          </section>
+        </div>
+      </section>
+
+      <section id="orders" class="view">
+        <div class="layout form-grid">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>新建订单</h2>
+              <span>下单后自动扣减库存</span>
+            </div>
+            <form id="orderForm" class="form">
+              <label>团长<select name="leaderId" required></select></label>
+              <label>客户姓名<input name="customerName" required placeholder="例：刘女士" /></label>
+              <label>客户电话<input name="customerPhone" required placeholder="例：13600000000" /></label>
+              <label>提货时间<input name="pickupTime" required placeholder="例：明日 18:00-20:00" /></label>
+              <div id="orderItems" class="order-items"></div>
+              <button type="button" class="secondary" id="addItem">添加商品</button>
+              <button type="submit">提交订单</button>
+            </form>
+          </section>
+
+          <section class="panel wide">
+            <div class="panel-head">
+              <h2>订单履约</h2>
+              <span>推进分拣、配送和签收状态</span>
+            </div>
+            <div class="stack" id="orderList"></div>
+          </section>
+        </div>
+      </section>
+
+      <section id="partners" class="view">
+        <div class="layout two">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>新增供应商</h2>
+              <span>维护供货与结算信息</span>
+            </div>
+            <form id="supplierForm" class="form">
+              <label>供应商名称<input name="name" required /></label>
+              <label>联系人<input name="contactName" required /></label>
+              <label>联系电话<input name="phone" required /></label>
+              <label>供货品类<input name="category" required /></label>
+              <label>结算周期<input name="settlementCycle" required placeholder="例：周结" /></label>
+              <button type="submit">保存供应商</button>
+            </form>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>新增团长</h2>
+              <span>维护社区自提点</span>
+            </div>
+            <form id="leaderForm" class="form">
+              <label>团长姓名<input name="name" required /></label>
+              <label>社区名称<input name="community" required /></label>
+              <label>联系电话<input name="phone" required /></label>
+              <label>自提地址<input name="address" required /></label>
+              <button type="submit">保存团长</button>
+            </form>
+          </section>
+        </div>
+
+        <div class="layout two lower">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>供应商列表</h2>
+            </div>
+            <div class="stack" id="supplierList"></div>
+          </section>
+          <section class="panel">
+            <div class="panel-head">
+              <h2>团长列表</h2>
+            </div>
+            <div class="stack" id="leaderList"></div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="./script.js"></script>
+  </body>
+</html>
